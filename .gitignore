@@ -1,0 +1,10 @@
+.env
+node_modules/
+frontend/.nuxt/
+frontend/.output/
+frontend/dist/
+backend/bin/
+uploads/
+*.log
+.DS_Store
+
