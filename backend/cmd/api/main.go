@@ -9,15 +9,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	chimw "github.com/go-chi/chi/v5/middleware"
-	"github.com/go-chi/cors"
-	"github.com/rs/zerolog"
 	"halumart/backend/internal/config"
 	"halumart/backend/internal/handler"
 	"halumart/backend/internal/middleware"
 	"halumart/backend/internal/repository"
 	"halumart/backend/internal/service"
+	"halumart/backend/internal/ws"
+
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+	"github.com/redis/go-redis/v9"
+	"github.com/rs/zerolog"
 )
 
 func main() {
@@ -33,6 +36,15 @@ func main() {
 	}
 	defer pool.Close()
 
+	// Redis & Real-Time WebSocket Hub
+	rdb := redis.NewClient(&redis.Options{
+		Addr: cfg.RedisAddr,
+	})
+	defer rdb.Close()
+
+	chatHub := ws.NewChatHub(rdb, logger)
+	go chatHub.SubscribeRedis(ctx)
+
 	// Repositories
 	authRepo := repository.NewAuthRepository(pool)
 	walletRepo := repository.NewWalletRepository(pool)
@@ -42,6 +54,7 @@ func main() {
 	orderRepo := repository.NewOrderRepository(pool)
 	sellerRepo := repository.NewSellerRepository(pool)
 	adminRepo := repository.NewAdminRepository(pool)
+	chatRepo := repository.NewChatRepository(pool)
 
 	// Services
 	authSvc := service.NewAuthService(authRepo, cfg)
@@ -52,6 +65,7 @@ func main() {
 	orderSvc := service.NewOrderService(orderRepo)
 	sellerSvc := service.NewSellerService(sellerRepo)
 	adminSvc := service.NewAdminService(adminRepo)
+	chatSvc := service.NewChatService(chatRepo, chatHub)
 
 	// Handlers
 	healthH := handler.NewHealthHandler(pool)
@@ -63,6 +77,7 @@ func main() {
 	orderH := handler.NewOrderHandler(orderSvc)
 	sellerH := handler.NewSellerHandler(sellerSvc)
 	adminH := handler.NewAdminHandler(adminSvc)
+	chatH := handler.NewChatHandler(chatSvc, chatHub, pool, cfg.JWTAccessSecret)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -80,6 +95,9 @@ func main() {
 		// Health
 		api.Get("/healthz", healthH.Healthz)
 		api.Get("/readyz", healthH.Readyz)
+
+		// Real-Time WebSocket (autentikasi via query ?token=...)
+		api.Get("/ws", chatH.HandleWS)
 
 		// Public
 		api.Get("/settings/public", catalogH.GetPublicSettings)
@@ -166,6 +184,12 @@ func main() {
 				s.Post("/orders/{id}/confirm", sellerH.ConfirmOrder)
 				s.Post("/orders/{id}/ship", sellerH.ShipOrder)
 				s.Post("/orders/{id}/reject", sellerH.RejectOrder)
+
+				// Real-Time Seller-to-Seller Chat
+				s.Get("/chats", chatH.ListRooms)
+				s.Post("/chats", chatH.CreateOrGetRoom)
+				s.Get("/chats/{roomId}/messages", chatH.GetRoomMessages)
+				s.Post("/chats/{roomId}/messages", chatH.SendMessage)
 			})
 
 			// Super Admin routes
@@ -178,6 +202,7 @@ func main() {
 				adm.Post("/users/{id}/suspend", adminH.SuspendUser)
 				adm.Post("/users/{id}/activate", adminH.ActivateUser)
 				adm.Post("/users/{id}/reset-password", adminH.ResetUserPassword)
+				adm.Delete("/users/{id}", adminH.DeleteUser)
 
 				adm.Get("/stores", adminH.ListStores)
 				adm.Post("/stores/{id}/suspend", adminH.SuspendStore)

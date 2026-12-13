@@ -6,12 +6,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"halumart/backend/internal/domain"
 	"halumart/backend/internal/middleware"
 	"halumart/backend/internal/pkg/response"
 	"halumart/backend/internal/service"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 )
 
 type AdminHandler struct {
@@ -99,6 +100,26 @@ func (h *AdminHandler) ResetUserPassword(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	response.JSON(w, http.StatusOK, map[string]bool{"reset": true}, nil)
+}
+
+func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
+	adminID, _ := middleware.UserIDFromContext(r.Context())
+	targetID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "ID pengguna tidak valid.", nil)
+		return
+	}
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	res, err := h.svc.DeleteUser(r.Context(), adminID, targetID, req.Reason, clientIP(r))
+	if err != nil {
+		response.FromError(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, res, nil)
 }
 
 func (h *AdminHandler) ListStores(w http.ResponseWriter, r *http.Request) {

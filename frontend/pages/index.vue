@@ -191,128 +191,103 @@
       </div>
     </section>
 
-    <!-- Banner Promo (Editorial Swiss & Fintech Card Style) -->
-    <section v-if="banners?.data?.length" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- Banner Promo (Editorial Pairing) -->
+    <section
+      v-if="banners?.data?.length"
+      aria-label="Promo unggulan"
+      class="promo-banner-grid grid grid-cols-1 md:grid-cols-2 gap-6"
+    >
       <NuxtLink
         v-for="(b, idx) in banners.data"
         :key="b.id"
         :to="b.link_url || '/products'"
-        class="group relative flex flex-col justify-between rounded-2xl overflow-hidden border border-[#E5DDD0] hover:border-[#1C1917] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+        class="promo-banner-link group block rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6B4423]"
       >
-        <!-- KARTU 1 (INDEX GENAP): GAYA GROSIR / LOGISTIK ORANYE -->
-        <div
-          v-if="idx % 2 === 0"
-          class="relative h-56 sm:h-60 bg-[#F26B1D] p-6 sm:p-7 flex flex-col justify-between overflow-hidden text-white"
+        <article
+          class="promo-banner-card relative h-full rounded-3xl p-7 sm:p-8 md:p-9 overflow-hidden border transition-all duration-300 group-hover:-translate-y-1"
+          :class="
+            idx % 2 === 0
+              ? 'bg-[#FFFDF9] border-[#E2D8C8] hover:border-[#1C1917] text-[#1C1917] shadow-xs hover:shadow-md'
+              : 'bg-[#1C1917] border-[#2E2925] hover:border-[#6B4423] text-[#FAF8F5] shadow-sm hover:shadow-lg'
+          "
         >
-          <!-- Technical Grid -->
+          <!-- Aksen Latar Halus (Editorial, tanpa grid/noise berlebihan) -->
           <div
-            class="absolute inset-0 opacity-20 transition-transform duration-500 group-hover:scale-105"
-            style="background-image: linear-gradient(to right, rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.4) 1px, transparent 1px); background-size: 24px 24px;"
+            aria-hidden="true"
+            class="pointer-events-none absolute -right-16 -top-16 w-56 h-56 rounded-full transition-transform duration-500 group-hover:scale-110"
+            :class="
+              idx % 2 === 0
+                ? 'bg-[radial-gradient(circle,rgba(168,68,31,0.10)_0%,transparent_70%)]'
+                : 'bg-[radial-gradient(circle,rgba(214,180,138,0.16)_0%,transparent_70%)]'
+            "
           ></div>
 
-          <div class="relative z-10 flex items-center justify-between text-[11px] font-mono tracking-widest uppercase text-white/85">
-            <span class="px-2 py-0.5 rounded bg-black/15">BATCH // 2026-SIM</span>
-            <span>MOQ 1 PCS — ∞</span>
-          </div>
-
-          <div class="relative z-10 my-auto pr-20">
-            <h3 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-none">
-              HaluMart
-            </h3>
-            <p class="font-editorial italic text-2xl sm:text-3xl text-[#FFF3E6] mt-1">
-              Grosir Simulasi
-            </p>
-          </div>
-
-          <div class="relative z-10 flex items-center gap-3 text-[11px] font-mono text-white/80">
-            <span>DISKON 99.9%</span>
-            <span class="h-1 w-1 rounded-full bg-white/60"></span>
-            <span>KODE: HL-00093</span>
-          </div>
-
-          <!-- SVG Kardus Isometrik -->
-          <svg
-            class="absolute -right-4 -bottom-4 w-44 h-44 text-white/20 transition-transform duration-500 group-hover:rotate-3 group-hover:scale-105 pointer-events-none"
-            viewBox="0 0 160 160"
-            fill="none"
-          >
-            <path d="M80 22L134 53V115L80 146L26 115V53L80 22Z" stroke="currentColor" stroke-width="2.5" />
-            <path d="M80 22V84M80 84L134 53M80 84L26 53" stroke="currentColor" stroke-width="2.5" />
-            <path d="M53 37.5L107 68.5V95" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" />
-            <circle cx="118" cy="42" r="24" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" />
-          </svg>
-        </div>
-
-        <!-- KARTU 2 (INDEX GANJIL): GAYA FINTECH NAVY BLACK-PRIORITY -->
-        <div
-          v-else
-          class="relative h-56 sm:h-60 bg-[#111C2D] p-6 sm:p-7 flex flex-col justify-between overflow-hidden text-[#F7F3EB]"
-        >
-          <!-- Inset Frame & Crosshairs -->
-          <div class="absolute inset-3 rounded-xl border border-[#F7F3EB]/15 pointer-events-none"></div>
-          <span class="absolute top-2 left-2 text-[10px] font-mono text-[#E5C158]/60 select-none">+</span>
-          <span class="absolute top-2 right-2 text-[10px] font-mono text-[#E5C158]/60 select-none">+</span>
-          <span class="absolute bottom-2 left-2 text-[10px] font-mono text-[#E5C158]/60 select-none">+</span>
-          <span class="absolute bottom-2 right-2 text-[10px] font-mono text-[#E5C158]/60 select-none">+</span>
-
-          <div class="relative z-10 flex items-center justify-between">
-            <div class="flex items-center gap-2 text-[11px] font-mono tracking-widest uppercase text-[#E5C158]">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>HALUPAY VAULT</span>
-            </div>
-
-            <!-- Chip EMV -->
-            <svg class="w-9 h-7 text-[#E5C158]/80" viewBox="0 0 36 28" fill="none">
-              <rect x="1" y="1" width="34" height="26" rx="4" stroke="currentColor" stroke-width="1.5" />
-              <path d="M12 1V27M24 1V27M1 10H12M24 10H35M1 18H12M24 18H35" stroke="currentColor" stroke-width="1.2" />
-            </svg>
-          </div>
-
-          <div class="relative z-10 my-auto">
-            <h3 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Top Up Halu Instan
-            </h3>
-            <p class="font-mono text-xs sm:text-sm text-[#E5C158] mt-2 tracking-wider">
-              LIMIT: Rp 50.000 → Rp 999.999.999.999+
-            </p>
-          </div>
-
-          <div class="relative z-10 flex items-end justify-between opacity-50">
-            <div class="flex items-end gap-[3px] h-4">
-              <span class="w-[2px] h-full bg-[#F7F3EB]"></span>
-              <span class="w-[1px] h-3 bg-[#F7F3EB]"></span>
-              <span class="w-[3px] h-full bg-[#F7F3EB]"></span>
-              <span class="w-[1px] h-2 bg-[#F7F3EB]"></span>
-              <span class="w-[2px] h-full bg-[#F7F3EB]"></span>
-              <span class="w-[4px] h-3.5 bg-[#F7F3EB]"></span>
-              <span class="w-[1px] h-full bg-[#F7F3EB]"></span>
-              <span class="w-[2px] h-2.5 bg-[#F7F3EB]"></span>
-              <span class="w-[3px] h-full bg-[#F7F3EB]"></span>
-            </div>
-            <span class="text-[10px] font-mono tracking-widest">PRIORITY // BLACK</span>
-          </div>
-        </div>
-
-        <!-- Footer Kartu -->
-        <div class="p-5 bg-white flex items-center justify-between gap-4">
-          <div>
-            <span
-              class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5"
-              :class="idx % 2 === 0 ? 'bg-[#FFF1E6] text-[#D9580E]' : 'bg-[#EEF1F6] text-[#111C2D]'"
-            >
-              {{ idx % 2 === 0 ? 'Katalog Grosir' : 'Klaim Harian' }}
-            </span>
-            <p class="font-editorial text-lg font-bold text-[#1C1917] group-hover:text-[#6B4423] transition-colors">
-              {{ b.title }}
-            </p>
-          </div>
           <span
-            class="w-9 h-9 rounded-full bg-[#FAF8F5] border border-[#DCD3C2] flex items-center justify-center text-sm font-bold shrink-0 transition-all duration-300 group-hover:translate-x-0.5"
-            :class="idx % 2 === 0 ? 'group-hover:bg-[#F26B1D] group-hover:border-[#F26B1D] group-hover:text-white' : 'group-hover:bg-[#111C2D] group-hover:border-[#111C2D] group-hover:text-white'"
+            aria-hidden="true"
+            class="pointer-events-none select-none font-editorial italic font-bold text-7xl sm:text-8xl leading-none absolute right-6 top-5 tracking-tighter"
+            :class="idx % 2 === 0 ? 'text-[#1C1917]/[0.04]' : 'text-[#FAF8F5]/[0.05]'"
           >
-            →
+            {{ String(idx + 1).padStart(2, '0') }}
           </span>
-        </div>
+
+          <!-- Header: Eyebrow + Judul Utama -->
+          <header class="relative z-10 space-y-3 pr-10">
+            <p
+              class="text-[11px] font-semibold uppercase tracking-[0.18em]"
+              :class="idx % 2 === 0 ? 'text-[#9A4220]' : 'text-[#D6B48A]'"
+            >
+              {{ idx % 2 === 0 ? 'Katalog Grosir' : 'Dompet & Klaim Harian' }}
+            </p>
+            <h3
+              class="promo-banner-title font-editorial text-2xl sm:text-[1.75rem] font-bold leading-[1.2] tracking-tight transition-colors"
+              :class="idx % 2 === 0 ? 'text-[#1C1917] group-hover:text-[#6B4423]' : 'text-[#FAF8F5] group-hover:text-[#EFE4D4]'"
+            >
+              {{ b.title }}
+            </h3>
+          </header>
+
+          <!-- Deskripsi Ringkas -->
+          <p
+            class="relative z-10 text-sm leading-relaxed max-w-md"
+            :class="idx % 2 === 0 ? 'text-[#57534E]' : 'text-[#C6BEB4]'"
+          >
+            {{
+              idx % 2 === 0
+                ? 'Harga bertingkat mulai 1 pcs dari berbagai mitra grosir pilihan. Pilih jumlahnya, nikmati potongan langsung.'
+                : 'Masuk ke Dompet Halu untuk klaim bonus harian atau isi ulang saldo instan sebelum mulai berbelanja.'
+            }}
+          </p>
+
+          <!-- Footer Aksi -->
+          <footer
+            class="relative z-10 pt-5 mt-2 border-t flex items-center justify-between gap-4"
+            :class="idx % 2 === 0 ? 'border-[#EDE5D8]' : 'border-white/10'"
+          >
+            <span
+              class="text-xs font-medium"
+              :class="idx % 2 === 0 ? 'text-[#78716C]' : 'text-[#A89F95]'"
+            >
+              {{ idx % 2 === 0 ? 'Harga bertingkat tersedia' : 'Instan · Tanpa biaya admin' }}
+            </span>
+            <span
+              class="inline-flex items-center gap-2 text-xs font-semibold tracking-wide transition-colors"
+              :class="idx % 2 === 0 ? 'text-[#1C1917] group-hover:text-[#9A4220]' : 'text-[#FAF8F5] group-hover:text-[#D6B48A]'"
+            >
+              <span>{{ idx % 2 === 0 ? 'Jelajahi Katalog' : 'Buka Dompet' }}</span>
+              <span
+                aria-hidden="true"
+                class="inline-flex w-7 h-7 rounded-full items-center justify-center border transition-all duration-300 group-hover:translate-x-0.5"
+                :class="
+                  idx % 2 === 0
+                    ? 'border-[#DCD3C2] bg-[#FAF8F5] group-hover:bg-[#1C1917] group-hover:border-[#1C1917] group-hover:text-white'
+                    : 'border-white/20 bg-white/5 group-hover:bg-[#D6B48A] group-hover:border-[#D6B48A] group-hover:text-[#1C1917]'
+                "
+              >
+                →
+              </span>
+            </span>
+          </footer>
+        </article>
       </NuxtLink>
     </section>
 
@@ -628,6 +603,35 @@ onUnmounted(() => {
 .animate-fade-up {
   opacity: 0;
   animation: fadeUpCard 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Banner Promo: Container-aware editorial cards dengan subgrid alignment */
+.promo-banner-link {
+  container-type: inline-size;
+}
+.promo-banner-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  row-gap: 1.125rem;
+}
+@media (min-width: 768px) {
+  .promo-banner-grid {
+    grid-auto-rows: auto 1fr auto;
+  }
+  .promo-banner-link {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+  .promo-banner-card {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+}
+@container (max-width: 360px) {
+  .promo-banner-title {
+    font-size: 1.35rem;
+  }
 }
 
 /* Sapuan Kilau Cahaya Perunggu Halus saat Hover Kartu Produk */

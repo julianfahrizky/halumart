@@ -9,12 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"halumart/backend/internal/domain"
+	"halumart/backend/internal/pkg/response"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"halumart/backend/internal/domain"
-	"halumart/backend/internal/pkg/response"
 )
 
 type AdminRepository struct {
@@ -143,6 +144,195 @@ func (r *AdminRepository) ResetUserPassword(ctx context.Context, adminID, target
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+type DeleteUserResult struct {
+	Deleted         bool   `json:"deleted"`
+	DeletedName     string `json:"deleted_name"`
+	DeletedStore    string `json:"deleted_store,omitempty"`
+	DeletedProducts int    `json:"deleted_products"`
+}
+
+type deletedProductItem struct {
+	ID     uuid.UUID `json:"id"`
+	Title  string    `json:"title"`
+	Slug   string    `json:"slug"`
+	Status string    `json:"status"`
+}
+
+func (r *AdminRepository) DeleteUser(ctx context.Context, adminID, targetUserID uuid.UUID, reason, ip string) (*DeleteUserResult, error) {
+	if adminID == targetUserID {
+		return nil, response.NewAppError(http.StatusBadRequest, "VALIDATION_ERROR", "Admin tidak dapat menghapus akunnya sendiri.", nil)
+	}
+
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	var name, email, role, status string
+	if err := tx.QueryRow(ctx, `
+		SELECT name, email, role, status
+		FROM users
+		WHERE id = $1
+		FOR UPDATE
+	`, targetUserID).Scan(&name, &email, &role, &status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, response.NewAppError(http.StatusNotFound, "USER_NOT_FOUND", "Pengguna tidak ditemukan.", nil)
+		}
+		return nil, err
+	}
+
+	if role == "super_admin" {
+		return nil, response.NewAppError(http.StatusForbidden, "FORBIDDEN", "Akun super_admin tidak dapat dihapus.", nil)
+	}
+
+	var storeID uuid.UUID
+	var storeName, storeSlug, storeStatus string
+	hasStore := false
+	err = tx.QueryRow(ctx, `
+		SELECT id, name, slug, status
+		FROM stores
+		WHERE owner_id = $1
+		FOR UPDATE
+	`, targetUserID).Scan(&storeID, &storeName, &storeSlug, &storeStatus)
+	if err == nil {
+		hasStore = true
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+
+	// Hapus ulasan dan penukaran voucher milik user sebelum menghapus order/produk/user
+	if _, err := tx.Exec(ctx, `DELETE FROM reviews WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM voucher_redemptions WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+
+	deletedProducts := make([]deletedProductItem, 0)
+	if hasStore {
+		rows, err := tx.Query(ctx, `
+			SELECT id, title, slug, status
+			FROM products
+			WHERE store_id = $1
+			FOR UPDATE
+		`, storeID)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var p deletedProductItem
+			if scanErr := rows.Scan(&p.ID, &p.Title, &p.Slug, &p.Status); scanErr != nil {
+				rows.Close()
+				return nil, scanErr
+			}
+			deletedProducts = append(deletedProducts, p)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
+
+		// Hapus pesanan dan item pesanan yang terkait dengan toko/produk ini (order_items & order_tracking cascade dari orders)
+		if _, err := tx.Exec(ctx, `DELETE FROM orders WHERE store_id = $1`, storeID); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM order_items WHERE product_id IN (SELECT id FROM products WHERE store_id = $1)`, storeID); err != nil {
+			return nil, err
+		}
+
+		if _, err := tx.Exec(ctx, `DELETE FROM products WHERE store_id = $1`, storeID); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				return nil, response.NewAppError(http.StatusConflict, "PRODUCT_IN_USE", "Produk milik toko masih terhubung dengan data lain sehingga tidak dapat dihapus permanen.", nil)
+			}
+			return nil, err
+		}
+
+		if _, err := tx.Exec(ctx, `DELETE FROM stores WHERE id = $1`, storeID); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				return nil, response.NewAppError(http.StatusConflict, "STORE_IN_USE", "Toko masih terhubung dengan data lain sehingga tidak dapat dihapus permanen.", nil)
+			}
+			return nil, err
+		}
+	}
+
+	// Hapus pesanan, checkout_groups, klaim harian, topup, dan dompet milik user sesuai urutan FK (ON DELETE RESTRICT)
+	if _, err := tx.Exec(ctx, `DELETE FROM orders WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM checkout_groups WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM daily_claims WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM topup_requests WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM wallet_transactions WHERE wallet_id IN (SELECT id FROM wallets WHERE user_id = $1)`, targetUserID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM wallets WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM refresh_tokens WHERE user_id = $1`, targetUserID); err != nil {
+		return nil, err
+	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, targetUserID); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return nil, response.NewAppError(http.StatusConflict, "USER_IN_USE", "Pengguna masih terhubung dengan data lain ("+pgErr.ConstraintName+") sehingga tidak dapat dihapus permanen.", nil)
+		}
+		return nil, err
+	}
+
+	if reason == "" {
+		reason = "Hapus akun pengguna beserta toko dan produk oleh admin"
+	}
+
+	var storeSnapshot any
+	if hasStore {
+		storeSnapshot = map[string]any{
+			"id":     storeID,
+			"name":   storeName,
+			"slug":   storeSlug,
+			"status": storeStatus,
+		}
+	}
+
+	beforeData := map[string]any{
+		"name":     name,
+		"email":    email,
+		"role":     role,
+		"status":   status,
+		"store":    storeSnapshot,
+		"products": deletedProducts,
+	}
+	afterData := map[string]any{
+		"deleted":          true,
+		"deleted_products": len(deletedProducts),
+	}
+
+	if err := insertAuditLog(ctx, tx, adminID, "user_delete_cascade", "user", targetUserID.String(), beforeData, afterData, reason, ip); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	return &DeleteUserResult{
+		Deleted:         true,
+		DeletedName:     name,
+		DeletedStore:    storeName,
+		DeletedProducts: len(deletedProducts),
+	}, nil
 }
 
 func (r *AdminRepository) ListStores(ctx context.Context, page, perPage int) ([]domain.Store, int64, error) {
@@ -664,11 +854,11 @@ func (r *AdminRepository) ReconcileLedger(ctx context.Context) (map[string]any, 
 	var totalWallets int64
 	_ = r.db.QueryRow(ctx, `SELECT COUNT(*) FROM wallets`).Scan(&totalWallets)
 	return map[string]any{
-		"checked_at":    time.Now(),
-		"total_wallets": totalWallets,
+		"checked_at":     time.Now(),
+		"total_wallets":  totalWallets,
 		"mismatch_count": len(mismatches),
-		"mismatches":    mismatches,
-		"healthy":       len(mismatches) == 0,
+		"mismatches":     mismatches,
+		"healthy":        len(mismatches) == 0,
 	}, rows.Err()
 }
 

@@ -1,13 +1,25 @@
 {
-	"folders": [
-		{
-			"path": "backend"
-		},
-		{
-			"path": "frontend"
-		},
-		{
-			"path": "nginx"
-		}
-	]
+  "folders": [
+    {
+      "name": "halumart (root)",
+      "path": "."
+    },
+    {
+      "path": "backend"
+    },
+    {
+      "path": "frontend"
+    },
+    {
+      "path": "nginx"
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "backend": true,
+      "frontend": true,
+      "nginx": true
+    },
+    "liveServer.settings.multiRootWorkspaceName": "frontend"
+  }
 }

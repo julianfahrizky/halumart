@@ -95,6 +95,7 @@
                   <button v-else @click="userAction(u.id, 'activate')" :disabled="adminLoading" class="text-xs text-emerald-600 hover:underline font-semibold">Aktifkan</button>
                   <button @click="openResetPw(u)" :disabled="adminLoading" class="text-xs text-slate-600 hover:underline font-semibold">Reset PW</button>
                   <button @click="openAdjustWallet(u)" :disabled="adminLoading" class="text-xs text-orange-600 hover:underline font-semibold">Saldo</button>
+                  <button v-if="u.role !== 'super_admin'" @click="openDeleteUser(u)" :disabled="adminLoading" class="text-xs text-red-700 hover:underline font-bold">Hapus</button>
                 </div>
               </td>
             </tr>
@@ -569,6 +570,34 @@
         </form>
       </div>
     </div>
+
+    <!-- Modal Konfirmasi Hapus User -->
+    <div v-if="deleteUserModal.open" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-2xl p-6 max-w-md w-full space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-red-700">Hapus Akun Permanen</h3>
+          <button @click="deleteUserModal.open = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-800 space-y-1">
+          <p class="font-bold">{{ deleteUserModal.userName }} ({{ deleteUserModal.userEmail }})</p>
+          <p>Tindakan ini akan menghapus <strong>akun pengguna, toko miliknya (jika ada), serta seluruh produk di dalam toko tersebut</strong> secara permanen dan tidak dapat dibatalkan.</p>
+        </div>
+        <form @submit.prevent="submitDeleteUser" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alasan Penghapusan (opsional)</label>
+            <input v-model="deleteUserModal.reason" type="text" placeholder="Contoh: Akun duplikat / pelanggaran" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" @click="deleteUserModal.open = false" :disabled="adminLoading" class="flex-1 border border-slate-300 text-slate-700 hover:bg-slate-50 py-2.5 rounded-xl font-semibold text-sm">
+              Batal
+            </button>
+            <button type="submit" :disabled="adminLoading" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-bold text-sm">
+              {{ adminLoading ? 'Menghapus...' : 'Ya, Hapus Permanen' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -620,6 +649,7 @@ const usersLoading = ref(false)
 const userQuery = ref('')
 const resetPwModal = reactive({ open: false, userId: '', userName: '', newPassword: '' })
 const adjustModal = reactive({ open: false, userId: '', userName: '', direction: 'credit' as 'credit' | 'debit', amount: 100000, reason: '' })
+const deleteUserModal = reactive({ open: false, userId: '', userName: '', userEmail: '', reason: '' })
 
 // Stores
 const stores = ref<Store[]>([])
@@ -821,7 +851,7 @@ async function loadAudit() {
 function setMsg(msg: string, err = false) {
   adminMsg.value = msg
   adminErr.value = err
-  setTimeout(() => { adminMsg.value = '' }, 4000)
+  setTimeout(() => { adminMsg.value = '' }, 5000)
 }
 
 async function userAction(userId: string, action: 'suspend' | 'activate') {
@@ -884,6 +914,41 @@ async function submitAdjustWallet() {
   } catch (e: unknown) {
     const err = e as ApiEnvelope<null>
     setMsg(err.error?.message || 'Gagal menyesuaikan saldo.', true)
+  } finally {
+    adminLoading.value = false
+  }
+}
+
+function openDeleteUser(u: AdminUserRow) {
+  deleteUserModal.userId = u.id
+  deleteUserModal.userName = u.name
+  deleteUserModal.userEmail = u.email
+  deleteUserModal.reason = ''
+  deleteUserModal.open = true
+}
+
+async function submitDeleteUser() {
+  adminLoading.value = true
+  try {
+    const res = await request<{
+      deleted: boolean
+      deleted_name: string
+      deleted_store?: string
+      deleted_products: number
+    }>(`/admin/users/${deleteUserModal.userId}`, {
+      method: 'DELETE',
+      body: { reason: deleteUserModal.reason },
+    })
+    deleteUserModal.open = false
+    const storeInfo = res.data?.deleted_store
+      ? ` beserta toko "${res.data.deleted_store}" dan ${res.data.deleted_products} produk`
+      : ''
+    setMsg(`Akun ${res.data?.deleted_name || deleteUserModal.userName}${storeInfo} berhasil dihapus permanen.`)
+    await Promise.all([loadUsers(), loadStats()])
+  } catch (e: unknown) {
+    const err = e as ApiEnvelope<null>
+    deleteUserModal.open = false
+    setMsg(err.error?.message || 'Gagal menghapus pengguna.', true)
   } finally {
     adminLoading.value = false
   }
@@ -1046,5 +1111,5 @@ async function deleteCategory(catId: string) {
   } finally {
     adminLoading.value = false
   }
-}
-</script>
+} 
+</script> 

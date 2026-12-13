@@ -4,7 +4,9 @@ frontend/.nuxt/
 frontend/.output/
 frontend/dist/
 backend/bin/
+*.exe
 uploads/
+graphify-out/
 *.log
 .DS_Store
 

@@ -409,3 +409,44 @@ export interface AdminLedgerRow extends WalletTransaction {
   user_email: string
 }
 
+export interface ChatProductSnippet {
+  id: string
+  title: string
+  slug: string
+  price: number
+  thumbnail: string | null
+}
+
+export interface SellerChatRoomItem {
+  id: string
+  partner_store_id: string
+  partner_store_name: string
+  partner_store_slug: string
+  partner_store_city: string
+  partner_store_logo: string | null
+  last_message: string
+  last_message_at: string
+  unread_count: number
+}
+
+export interface SellerChatMessage {
+  id: string
+  room_id: string
+  sender_store_id: string
+  product_id?: string | null
+  product?: ChatProductSnippet | null
+  content: string
+  read_at: string | null
+  created_at: string
+}
+
+export interface SellerChatReadPayload {
+  room_id: string
+  reader_store_id: string
+  read_at: string
+}
+
+export type SellerChatWsEvent =
+  | { type: 'new_message'; payload: SellerChatMessage }
+  | { type: 'messages_read'; payload: SellerChatReadPayload }
+

@@ -8,12 +8,32 @@ interface AuthResponseData {
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<User | null>(null)
-  const accessToken = ref<string | null>(null)
+  const tokenCookie = useCookie<string | null>('halumart_access_token', {
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 7,
+    default: () => null,
+  })
+  const userCookie = useCookie<User | null>('halumart_user', {
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 7,
+    default: () => null,
+  })
+
+  const user = ref<User | null>(userCookie.value ?? null)
+  const accessToken = ref<string | null>(tokenCookie.value ?? null)
   const initialized = ref(false)
 
   const isAuthenticated = computed(() => Boolean(user.value && accessToken.value))
   const isAdmin = computed(() => user.value?.role === 'super_admin')
+
+  function setSession(nextUser: User | null, nextToken: string | null) {
+    user.value = nextUser
+    accessToken.value = nextToken
+    userCookie.value = nextUser
+    tokenCookie.value = nextToken
+  }
 
   async function login(email: string, password: string) {
     const { request } = useApi()
@@ -22,8 +42,7 @@ export const useAuthStore = defineStore('auth', () => {
       body: { email, password },
       retryOn401: false,
     })
-    user.value = res.data.user
-    accessToken.value = res.data.access_token
+    setSession(res.data.user, res.data.access_token)
     initialized.value = true
     return res.data
   }
@@ -35,8 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
       body: { name, email, password },
       retryOn401: false,
     })
-    user.value = res.data.user
-    accessToken.value = res.data.access_token
+    setSession(res.data.user, res.data.access_token)
     initialized.value = true
     return res.data
   }
@@ -48,13 +66,11 @@ export const useAuthStore = defineStore('auth', () => {
         method: 'POST',
         retryOn401: false,
       })
-      user.value = res.data.user
-      accessToken.value = res.data.access_token
+      setSession(res.data.user, res.data.access_token)
       initialized.value = true
       return true
     } catch {
-      user.value = null
-      accessToken.value = null
+      setSession(null, null)
       initialized.value = true
       return false
     }
@@ -65,8 +81,7 @@ export const useAuthStore = defineStore('auth', () => {
       const { request } = useApi()
       await request('/auth/logout', { method: 'POST', retryOn401: false })
     } finally {
-      user.value = null
-      accessToken.value = null
+      setSession(null, null)
     }
   }
 
@@ -82,4 +97,3 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
   }
 })
-

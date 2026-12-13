@@ -117,31 +117,6 @@
             </p>
           </div>
 
-          <!-- Badge Hasil Nego Jika Sudah Deal -->
-          <div
-            v-if="agreedDeal"
-            class="rounded-2xl bg-[#FAF8F5] border border-[#6B4423]/40 p-3.5 text-xs space-y-1"
-          >
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-[#6B4423] uppercase tracking-wider text-[10px]">
-                ✓ Deal Partai Besar Aktif
-              </span>
-              <button
-                type="button"
-                @click="openNegoModal"
-                class="text-[11px] underline text-[#57534E] hover:text-[#1C1917]"
-              >
-                Nego Ulang
-              </button>
-            </div>
-            <p class="text-[#1C1917] font-medium">
-              Target borongan <strong>{{ agreedDeal.qty }} pcs</strong> pada kesepakatan <strong>{{ formatHalu(agreedDeal.unitPrice) }}/pcs</strong>.
-            </p>
-            <p class="text-[11px] text-[#78716C]">
-              Gunakan kode voucher <span class="font-mono font-bold text-[#1C1917]">HALU10</span> saat checkout untuk klaim potongan grosir!
-            </p>
-          </div>
-
           <!-- Tombol Aksi -->
           <div class="space-y-2.5 pt-2">
             <button
@@ -152,13 +127,15 @@
               {{ cartStore.loading ? 'Menambahkan...' : '+ Tambah ke Keranjang Halu' }}
             </button>
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid gap-2.5" :class="isOwnStore ? 'grid-cols-1' : 'grid-cols-2'">
               <button
-                @click="openNegoModal"
+                v-if="!isOwnStore"
+                @click="handleChatSeller"
+                :disabled="chatLoading"
                 type="button"
-                class="bg-[#FAF8F5] hover:bg-[#F4EFE6] text-[#6B4423] border border-[#6B4423]/40 hover:border-[#6B4423] py-3 px-3 rounded-full font-semibold text-xs transition-colors"
+                class="bg-[#FAF8F5] hover:bg-[#F4EFE6] text-[#6B4423] border border-[#6B4423]/40 hover:border-[#6B4423] py-3 px-3 rounded-full font-semibold text-xs transition-colors disabled:opacity-50"
               >
-                Nego Partai Besar
+                {{ chatLoading ? 'Membuka Chat...' : 'Chat Penjual' }}
               </button>
               <button
                 @click="handleWishlist"
@@ -168,6 +145,23 @@
                 {{ wishlisted ? '♥ Di Wishlist' : '♡ Wishlist' }}
               </button>
             </div>
+          </div>
+
+          <!-- Notifikasi jika user belum memiliki toko untuk Chat Penjual -->
+          <div
+            v-if="needStoreNotice"
+            class="rounded-2xl bg-[#FAF8F5] border border-[#6B4423]/40 p-3.5 text-xs space-y-2"
+          >
+            <p class="text-[#1C1917] font-semibold">Khusus Mitra Penjual (Seller-to-Seller)</p>
+            <p class="text-[#57534E] leading-relaxed">
+              Anda perlu membuka toko terlebih dahulu untuk dapat menggunakan fitur Chat Penjual secara real-time.
+            </p>
+            <NuxtLink
+              to="/seller"
+              class="inline-block bg-[#1C1917] hover:bg-[#332E2A] text-white px-4 py-2 rounded-full text-[11px] font-semibold transition-colors"
+            >
+              Buka Toko Sekarang →
+            </NuxtLink>
           </div>
 
           <div
@@ -194,137 +188,11 @@
         Kembali ke Katalog
       </NuxtLink>
     </div>
-
-    <!-- Modal Interaktif Nego Partai Besar -->
-    <div
-      v-if="negoOpen && productRes?.data"
-      class="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
-    >
-      <div class="bg-white border border-[#E5DDD0] rounded-3xl max-w-lg w-full overflow-hidden shadow-xl flex flex-col max-h-[90vh]">
-        <!-- Header Modal -->
-        <div class="px-6 py-4 bg-[#FAF8F5] border-b border-[#E5DDD0] flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-[#1C1917] text-[#F4EFE6] font-editorial italic font-bold flex items-center justify-center text-lg">
-              {{ product.store.name.charAt(0).toUpperCase() }}
-            </div>
-            <div>
-              <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-[#6B4423]">
-                Meja Negosiasi B2B
-              </span>
-              <h3 class="font-editorial text-base font-bold text-[#1C1917] leading-tight">
-                Juragan {{ product.store.name }}
-              </h3>
-            </div>
-          </div>
-          <button
-            type="button"
-            @click="negoOpen = false"
-            class="w-8 h-8 rounded-full bg-white border border-[#DCD3C2] text-[#57534E] hover:text-[#1C1917] text-xs font-bold"
-          >
-            ✕
-          </button>
-        </div>
-
-        <!-- Area Chat Negosiasi -->
-        <div ref="chatContainerRef" class="p-5 space-y-3.5 overflow-y-auto flex-1 bg-[#FAF8F5]/60 min-h-[220px] max-h-[320px]">
-          <div
-            v-for="(msg, index) in negoMessages"
-            :key="index"
-            class="flex flex-col"
-            :class="msg.sender === 'buyer' ? 'items-end' : 'items-start'"
-          >
-            <div
-              class="max-w-[85%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-2xs"
-              :class="
-                msg.sender === 'buyer'
-                  ? 'bg-[#1C1917] text-white rounded-br-sm'
-                  : 'bg-white border border-[#E5DDD0] text-[#1C1917] rounded-bl-sm'
-              "
-            >
-              <p>{{ msg.text }}</p>
-
-              <!-- Kartu Tawaran Balik / Deal dari Juragan -->
-              <div
-                v-if="msg.offer"
-                class="mt-2.5 pt-2.5 border-t border-[#F4EFE6] flex items-center justify-between gap-3"
-              >
-                <div>
-                  <span class="block text-[10px] text-[#78716C]">{{ msg.offer.label }}</span>
-                  <span class="font-bold text-sm text-[#6B4423]">
-                    {{ msg.offer.qty }} pcs × {{ formatHalu(msg.offer.unitPrice) }}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  @click="acceptNegoOffer(msg.offer.qty, msg.offer.unitPrice)"
-                  class="bg-[#1C1917] hover:bg-[#6B4423] text-white text-[11px] font-semibold px-3.5 py-1.5 rounded-full transition-colors shrink-0"
-                >
-                  Ambil Deal
-                </button>
-              </div>
-            </div>
-            <span class="text-[10px] text-[#A8A29E] mt-1 px-1">
-              {{ msg.sender === 'buyer' ? 'Anda' : 'Juragan Gudang' }}
-            </span>
-          </div>
-
-          <!-- Indikator Mengetik -->
-          <div v-if="juraganTyping" class="flex items-start">
-            <div class="bg-white border border-[#E5DDD0] rounded-2xl rounded-bl-sm px-4 py-2.5 text-xs text-[#78716C] italic">
-              Juragan sedang menghitung pakai sempoa emas...
-            </div>
-          </div>
-        </div>
-
-        <!-- Form Input Tawaran -->
-        <form @submit.prevent="submitNegoOffer" class="p-5 bg-white border-t border-[#E5DDD0] space-y-3">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-[11px] font-semibold text-[#57534E] mb-1">
-                Jumlah Borongan (min. {{ minBulkQty }} pcs)
-              </label>
-              <input
-                v-model.number="negoQty"
-                type="number"
-                :min="minBulkQty"
-                required
-                class="w-full px-3.5 py-2 border border-[#DCD3C2] bg-[#FAF8F5] rounded-full text-xs font-semibold text-[#1C1917] outline-none focus:border-[#1C1917]"
-              />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-[#57534E] mb-1">
-                Tawar Harga / pcs (Rp Halu)
-              </label>
-              <input
-                v-model.number="negoPrice"
-                type="number"
-                min="1"
-                required
-                class="w-full px-3.5 py-2 border border-[#DCD3C2] bg-[#FAF8F5] rounded-full text-xs font-semibold text-[#1C1917] outline-none focus:border-[#1C1917]"
-              />
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between gap-3 pt-1">
-            <p class="text-[11px] text-[#78716C]">
-              Total tawaran: <strong class="text-[#1C1917]">{{ formatHalu(Math.max(negoQty, 0) * Math.max(negoPrice, 0)) }}</strong>
-            </p>
-            <button
-              type="submit"
-              :disabled="juraganTyping"
-              class="bg-[#1C1917] hover:bg-[#332E2A] text-white px-5 py-2.5 rounded-full text-xs font-semibold transition-colors disabled:opacity-50"
-            >
-              Kirim Tawaran →
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ApiEnvelope, ProductDetail, ProductSummary, Review } from '~/types/api'
+import type { ApiEnvelope, ProductDetail, ProductSummary, Review, Store } from '~/types/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -352,6 +220,11 @@ const qty = ref(productRes.value?.data?.moq ?? 1)
 const actionMsg = ref('')
 const actionErr = ref(false)
 const wishlisted = ref(false)
+const myStoreId = ref<string | null>(null)
+const chatLoading = ref(false)
+const needStoreNotice = ref(false)
+
+const isOwnStore = computed(() => Boolean(myStoreId.value && productRes.value?.data?.store?.id === myStoreId.value))
 
 onMounted(async () => {
   if (authStore.isAuthenticated && productRes.value?.data?.id) {
@@ -361,6 +234,12 @@ onMounted(async () => {
     } catch {
       // ignore
     }
+    try {
+      const st = await request<Store>('/seller/store')
+      myStoreId.value = st.data?.id ?? null
+    } catch {
+      myStoreId.value = null
+    }
   }
 })
 
@@ -369,127 +248,45 @@ const activeTier = computed(() => {
   return tiers.find((t) => qty.value >= t.min_qty && (t.max_qty === null || qty.value <= t.max_qty)) ?? tiers[0]
 })
 
-const lowestTierPrice = computed(() => {
-  const tiers = product.value?.price_tiers || []
-  if (!tiers.length) return 0
-  return Math.min(...tiers.map((t) => t.price))
-})
-
 const estimatedSubtotal = computed(() => {
   const unitPrice = activeTier.value?.price ?? 0
   return unitPrice * Math.max(qty.value, 0)
 })
 
-// --- Fitur Interaktif Nego Partai Besar ---
-interface NegoMessage {
-  sender: 'buyer' | 'juragan'
-  text: string
-  offer?: {
-    label: string
-    qty: number
-    unitPrice: number
+async function handleChatSeller() {
+  if (!authStore.isAuthenticated) {
+    router.push('/login')
+    return
   }
-}
-
-const negoOpen = ref(false)
-const juraganTyping = ref(false)
-const chatContainerRef = ref<HTMLElement | null>(null)
-const negoMessages = ref<NegoMessage[]>([])
-const agreedDeal = ref<{ qty: number; unitPrice: number } | null>(null)
-
-const minBulkQty = computed(() => Math.max((product.value?.moq || 1) * 2, 10))
-const negoQty = ref(50)
-const negoPrice = ref(0)
-
-function scrollChatToBottom() {
-  nextTick(() => {
-    if (chatContainerRef.value) {
-      chatContainerRef.value.scrollTop = chatContainerRef.value.scrollHeight
-    }
-  })
-}
-
-function openNegoModal() {
-  const baseQty = Math.max(qty.value, minBulkQty.value)
-  const basePrice = lowestTierPrice.value || 10000
-  negoQty.value = baseQty
-  negoPrice.value = Math.max(Math.round(basePrice * 0.85), 1)
-
-  if (negoMessages.value.length === 0) {
-    negoMessages.value = [
-      {
-        sender: 'juragan',
-        text: `Halo Bos! Selamat datang di meja nego ${product.value.store.name}. Harga tier terendah kami saat ini ${formatHalu(basePrice)}/pcs. Mau borong berapa banyak nih?`,
-      },
-    ]
-  }
-  negoOpen.value = true
-  scrollChatToBottom()
-}
-
-function submitNegoOffer() {
-  if (juraganTyping.value) return
-  const offerQty = Math.max(negoQty.value, 1)
-  const offerPrice = Math.max(negoPrice.value, 1)
-  const floorPrice = lowestTierPrice.value || 10000
-
-  negoMessages.value.push({
-    sender: 'buyer',
-    text: `Juragan, saya mau angkut partai besar ${offerQty} pcs di harga ${formatHalu(offerPrice)}/pcs. Bisa jalan?`,
-  })
-  scrollChatToBottom()
-
-  juraganTyping.value = true
-  setTimeout(() => {
-    juraganTyping.value = false
-
-    if (offerQty < minBulkQty.value) {
-      negoMessages.value.push({
-        sender: 'juragan',
-        text: `Waduh Bos, ${offerQty} pcs mah masih hitungan eceran gudang. Minimal borong ${minBulkQty.value} pcs baru bisa kita nego harga khusus!`,
-      })
-    } else if (offerPrice >= floorPrice) {
-      negoMessages.value.push({
-        sender: 'juragan',
-        text: `Haha Bos ini dermawan sekali! Harga ${formatHalu(offerPrice)}/pcs mah sudah masuk tier grosir normal kami tanpa perlu nego. Langsung sikat aja!`,
-        offer: {
-          label: 'Harga Grosir Langsung',
-          qty: offerQty,
-          unitPrice: floorPrice,
-        },
-      })
-    } else if (offerPrice < floorPrice * 0.65) {
-      const counterPrice = Math.max(Math.round(floorPrice * 0.82), 1)
-      negoMessages.value.push({
-        sender: 'juragan',
-        text: `Ampun Bos, kalau ${formatHalu(offerPrice)}/pcs tukang kardus saya bisa mogok kerja! Mentok paling manis saya kasih di ${formatHalu(counterPrice)}/pcs untuk ${offerQty} pcs. Gimana?`,
-        offer: {
-          label: 'Penawaran Balik Juragan',
-          qty: offerQty,
-          unitPrice: counterPrice,
-        },
-      })
-    } else {
-      negoMessages.value.push({
-        sender: 'juragan',
-        text: `Cocok Bos! Karena ngambil partai besar ${offerQty} pcs, deal di angka ${formatHalu(offerPrice)}/pcs! Silakan klik Ambil Deal untuk mengisi kuantitas pesanan.`,
-        offer: {
-          label: 'Kesepakatan Partai Besar',
-          qty: offerQty,
-          unitPrice: offerPrice,
-        },
-      })
-    }
-    scrollChatToBottom()
-  }, 650)
-}
-
-function acceptNegoOffer(dealQty: number, dealPrice: number) {
-  qty.value = dealQty
-  agreedDeal.value = { qty: dealQty, unitPrice: dealPrice }
-  negoOpen.value = false
+  needStoreNotice.value = false
+  actionMsg.value = ''
   actionErr.value = false
-  actionMsg.value = `Kuantitas borongan ${dealQty} pcs diterapkan! Klik Tambah ke Keranjang Halu.`
+  chatLoading.value = true
+  try {
+    const res = await request<{ room_id: string }>('/seller/chats', {
+      method: 'POST',
+      body: { target_store_id: product.value.store.id },
+    })
+    router.push({
+      path: '/seller/chat',
+      query: {
+        room: res.data.room_id,
+        productId: product.value.id,
+        productTitle: product.value.title,
+        productSlug: product.value.slug,
+      },
+    })
+  } catch (e: unknown) {
+    const apiErr = e as ApiEnvelope<null>
+    if (apiErr.error?.code === 'STORE_REQUIRED') {
+      needStoreNotice.value = true
+    } else {
+      actionErr.value = true
+      actionMsg.value = apiErr.error?.message || 'Gagal membuka chat penjual.'
+    }
+  } finally {
+    chatLoading.value = false
+  }
 }
 
 async function handleAddToCart() {

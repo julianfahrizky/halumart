@@ -11,10 +11,20 @@
     <!-- Header -->
     <header class="no-print bg-[#F4EFE6]/95 backdrop-blur-md border-b border-[#E5DDD0] sticky top-0 z-30">
       <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3 sm:gap-5">
-        <!-- Logo Editorial Bersih (Tanpa Lingkaran H) -->
-        <NuxtLink to="/" class="flex items-center shrink-0 group">
-          <div class="font-editorial text-2xl sm:text-[26px] font-bold tracking-tight text-[#1C1917]">
-            <span>halu</span><span class="italic font-normal text-[#78716C] group-hover:text-[#6B4423] transition-colors">mart</span>
+        <!-- Logo HaluMart -->
+        <NuxtLink to="/" class="flex items-center gap-2.5 shrink-0 group">
+          <img
+            src="/logo-mark.png"
+            alt="Logo HaluMart"
+            class="h-10 w-10 sm:h-11 sm:w-11 object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-105"
+          />
+          <div class="leading-none">
+            <div class="font-editorial text-xl sm:text-2xl font-bold tracking-tight">
+              <span class="text-[#1C1917]">Halu</span><span class="text-[#8B5A2B]">Mart</span>
+            </div>
+            <span class="block text-[9px] font-semibold uppercase tracking-[0.22em] text-[#78716C] mt-0.5">
+              Marketplace
+            </span>
           </div>
         </NuxtLink>
 
@@ -110,6 +120,19 @@
                   >
                     <span>Toko Saya (Seller)</span>
                     <span class="text-[#A8A29E]">→</span>
+                  </NuxtLink>
+                  <NuxtLink
+                    to="/seller/chat"
+                    class="flex items-center justify-between px-3 py-2 rounded-xl text-[#44403C] hover:bg-[#FAF8F5] hover:text-[#1C1917] font-medium transition-colors"
+                  >
+                    <span>Chat Penjual</span>
+                    <span
+                      v-if="chatWs.unreadCount.value > 0"
+                      class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-[#6B4423] text-white rounded-full"
+                    >
+                      {{ chatWs.unreadCount.value }}
+                    </span>
+                    <span v-else class="text-[#A8A29E]">→</span>
                   </NuxtLink>
                   <NuxtLink
                     to="/wishlist"
@@ -223,6 +246,15 @@
             <NuxtLink @click="mobileMenuOpen = false" to="/seller" class="px-3.5 py-2.5 rounded-2xl bg-[#FAF8F5] border border-[#E5DDD0] text-[#1C1917]">
               Toko Saya
             </NuxtLink>
+            <NuxtLink @click="mobileMenuOpen = false" to="/seller/chat" class="px-3.5 py-2.5 rounded-2xl bg-[#FAF8F5] border border-[#E5DDD0] text-[#1C1917] flex items-center justify-between">
+              <span>Chat Penjual</span>
+              <span
+                v-if="chatWs.unreadCount.value > 0"
+                class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-[#6B4423] text-white rounded-full"
+              >
+                {{ chatWs.unreadCount.value }}
+              </span>
+            </NuxtLink>
             <NuxtLink @click="mobileMenuOpen = false" to="/me/addresses" class="px-3.5 py-2.5 rounded-2xl bg-[#FAF8F5] border border-[#E5DDD0] text-[#1C1917]">
               Profil &amp; Alamat
             </NuxtLink>
@@ -299,6 +331,7 @@ const authStore = useAuthStore()
 const walletStore = useWalletStore()
 const cartStore = useCartStore()
 const { formatHalu } = useFormat()
+const chatWs = useSellerChatWs()
 
 const searchQuery = ref('')
 const mobileMenuOpen = ref(false)
@@ -321,7 +354,23 @@ function handleClickOutside(event: MouseEvent) {
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
+  if (authStore.isAuthenticated) {
+    chatWs.refreshRooms()
+    chatWs.connect()
+  }
 })
+
+watch(
+  () => authStore.isAuthenticated,
+  (isAuth) => {
+    if (isAuth) {
+      chatWs.refreshRooms()
+      chatWs.connect()
+    } else {
+      chatWs.disconnect()
+    }
+  }
+)
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
@@ -336,6 +385,7 @@ function submitSearch() {
 async function handleLogout() {
   mobileMenuOpen.value = false
   accountMenuOpen.value = false
+  chatWs.disconnect()
   await authStore.logout()
   cartStore.reset()
   router.push('/')

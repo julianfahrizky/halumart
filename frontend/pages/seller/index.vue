@@ -152,6 +152,12 @@
             >
               Pesanan
             </button>
+            <NuxtLink
+              to="/seller/chat"
+              class="inline-flex items-center gap-1.5 text-xs px-4 py-2 rounded-full border border-[#6B4423]/40 bg-[#FAF8F5] text-[#6B4423] hover:border-[#6B4423] font-semibold transition-colors"
+            >
+              <span>Chat Penjual</span>
+            </NuxtLink>
           </div>
         </div>
 

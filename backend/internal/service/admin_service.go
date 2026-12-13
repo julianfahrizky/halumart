@@ -6,11 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"halumart/backend/internal/domain"
 	"halumart/backend/internal/pkg/hash"
 	"halumart/backend/internal/pkg/response"
 	"halumart/backend/internal/repository"
+
+	"github.com/google/uuid"
 )
 
 type AdminService struct {
@@ -42,6 +43,13 @@ func (s *AdminService) ResetUserPassword(ctx context.Context, adminID, targetID 
 		return err
 	}
 	return s.repo.ResetUserPassword(ctx, adminID, targetID, pwHash, ip)
+}
+
+func (s *AdminService) DeleteUser(ctx context.Context, adminID, targetID uuid.UUID, reason, ip string) (*repository.DeleteUserResult, error) {
+	if adminID == targetID {
+		return nil, response.NewAppError(http.StatusBadRequest, "VALIDATION_ERROR", "Tidak dapat menghapus akun admin yang sedang digunakan.", nil)
+	}
+	return s.repo.DeleteUser(ctx, adminID, targetID, strings.TrimSpace(reason), ip)
 }
 
 func (s *AdminService) ListStores(ctx context.Context, page, perPage int) ([]domain.Store, int64, error) {

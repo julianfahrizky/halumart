@@ -1,29 +1,67 @@
 <script setup lang="ts">
 import type { NuxtError } from '#app'
 
-defineProps<{
+const props = defineProps<{
   error: NuxtError
 }>()
+
+const statusCode = computed(() => props.error?.statusCode || 404)
+
+const headingText = computed(() => {
+  if (statusCode.value === 403) return 'Akses Ditolak'
+  if (statusCode.value === 404) return 'Halaman Tidak Ditemukan'
+  return 'Terjadi Kesalahan'
+})
+
+const descriptionText = computed(() => {
+  if (props.error?.statusMessage) return props.error.statusMessage
+  if (statusCode.value === 403) {
+    return 'Akses Ditolak: Anda tidak memiliki izin untuk mengakses halaman ini.'
+  }
+  if (statusCode.value === 404) {
+    return 'Halaman yang Anda cari tidak tersedia atau telah dipindahkan.'
+  }
+  return 'Mohon maaf, terjadi kendala saat memuat halaman.'
+})
 
 const handleBack = () => clearError({ redirect: '/' })
 </script>
 
 <template>
-  <div
-    style="min-height: 100vh; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #f8fafc; padding: 16px; box-sizing: border-box; text-align: center; font-family: system-ui, -apple-system, sans-serif;"
-  >
-    <h1 style="font-size: 80px; font-weight: 800; line-height: 1; color: #0f172a; margin: 0;">
-      {{ error?.statusCode || 403 }}
-    </h1>
-    <p style="margin: 16px 0 0 0; font-size: 20px; font-weight: 600; color: #334155;">
-      {{ error?.statusMessage || 'Akses Ditolak' }}
-    </p>
-    <button
-      type="button"
-      style="margin-top: 32px; height: auto; width: auto; display: inline-block; padding: 12px 24px; border: none; border-radius: 8px; background-color: #0f172a; color: #ffffff; font-size: 14px; font-weight: 500; cursor: pointer;"
-      @click="handleBack"
-    >
-      Kembali ke Beranda
-    </button>
+  <div class="min-h-screen w-full bg-[#F4EFE6] text-[#1C1917] flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-md bg-[#FFFDF9] border border-[#E5DDD0] rounded-3xl p-8 sm:p-10 text-center shadow-sm space-y-5">
+      <div class="flex justify-center">
+        <img
+          src="/logo-mark.png"
+          alt="HaluMart"
+          class="w-12 h-12 object-contain mix-blend-multiply"
+        />
+      </div>
+
+      <div class="space-y-2">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-[#6B4423]">
+          Error {{ statusCode }}
+        </p>
+        <h1 class="font-editorial text-5xl sm:text-6xl font-bold text-[#1C1917] leading-none">
+          {{ statusCode }}
+        </h1>
+        <p class="font-editorial text-xl font-bold text-[#1C1917] pt-1">
+          {{ headingText }}
+        </p>
+        <p class="text-sm text-[#57534E] leading-relaxed">
+          {{ descriptionText }}
+        </p>
+      </div>
+
+      <div class="pt-2 flex justify-center">
+        <button
+          type="button"
+          @click="handleBack"
+          class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#1C1917] hover:bg-[#332E2A] text-[#FAF8F5] text-sm font-medium leading-none transition-colors shadow-xs"
+        >
+          <span>← Kembali ke Beranda</span>
+        </button>
+      </div>
+    </div>
   </div>
 </template>
