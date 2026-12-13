@@ -7,6 +7,8 @@ backend/bin/
 *.exe
 uploads/
 graphify-out/
+.agents/
+.graphifyignore
 *.log
 .DS_Store
 
